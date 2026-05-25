@@ -1,0 +1,922 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Portfolio Admin</title>
+<style>
+  :root {
+    --bg:          #07070A;
+    --bg-elev:     #0C0C10;
+    --surface:     #111116;
+    --surface-2:   #1A1A20;
+    --line:        rgba(255,255,255,0.06);
+    --line-strong: rgba(255,255,255,0.14);
+    --fg:          #ECECEE;
+    --fg-2:        #C2C2C7;
+    --fg-3:        #8A8A93;
+    --fg-4:        #5A5A63;
+    --accent:      #B8FF5C;
+    --accent-soft: rgba(184,255,92,0.12);
+    --accent-glow: rgba(184,255,92,0.35);
+    --accent-ink:  #07070A;
+    --red:         #FF7A8A;
+    --red-soft:    rgba(255,122,138,0.1);
+    --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 14px; line-height: 1.5; min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+  /* ── Login Screen ── */
+  #login-screen {
+    min-height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(900px 500px at 50% 60%, rgba(184,255,92,0.06), transparent 70%), var(--bg);
+  }
+  .login-box {
+    width: 360px; background: var(--surface); border: 1px solid var(--line-strong);
+    border-radius: 16px; padding: 40px 36px; display: flex; flex-direction: column; gap: 24px;
+  }
+  .login-brand { display: flex; align-items: center; gap: 10px; }
+  .login-brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent-glow); }
+  .login-brand span { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+  .login-title { font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
+  .login-sub   { font-size: 13px; color: var(--fg-3); margin-top: 4px; }
+  .login-err   { font-family: var(--mono); font-size: 12px; color: var(--red); background: var(--red-soft); border: 1px solid var(--red); border-radius: 8px; padding: 10px 14px; display: none; }
+  .login-err.show { display: block; }
+
+  /* ── App Shell ── */
+  #app-shell { display: none; }
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(7,7,10,0.85); backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--line);
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 32px; height: 56px;
+  }
+  .topbar-brand { display: flex; align-items: center; gap: 10px; font-family: var(--mono); font-size: 13px; }
+  .topbar-brand .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent-glow); }
+  .topbar-right { display: flex; align-items: center; gap: 14px; }
+  .user-chip { font-family: var(--mono); font-size: 11px; color: var(--fg-3); padding: 5px 12px; border: 1px solid var(--line-strong); border-radius: 999px; }
+
+  .main-wrap { max-width: 920px; margin: 0 auto; padding: 36px 24px 80px; }
+
+  /* ── Tabs ── */
+  .tabs { display: flex; gap: 4px; margin-bottom: 28px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+  .tab-btn { flex: 1; padding: 9px 0; border-radius: 8px; font-size: 13px; font-weight: 500; background: transparent; color: var(--fg-3); border: none; cursor: pointer; transition: background .15s, color .15s; }
+  .tab-btn.active { background: var(--surface-2); color: var(--fg); }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* ── Cards ── */
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; margin-bottom: 16px; overflow: hidden; }
+  .card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 24px; border-bottom: 1px solid var(--line);
+  }
+  .card-header-left { display: flex; flex-direction: column; gap: 3px; }
+  .card-title  { font-size: 15px; font-weight: 500; }
+  .card-status { font-family: var(--mono); font-size: 11px; color: var(--fg-4); }
+  .card-status.live { color: var(--accent); }
+  .card-body   { padding: 24px; }
+  .card-actions { display: flex; gap: 8px; align-items: center; }
+
+  /* ── Read-only view ── */
+  .ro-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; }
+  .ro-field { display: flex; flex-direction: column; gap: 4px; }
+  .ro-label { font-family: var(--mono); font-size: 10px; color: var(--fg-4); letter-spacing: 0.1em; text-transform: uppercase; }
+  .ro-value { font-size: 13px; color: var(--fg-2); line-height: 1.5; word-break: break-word; }
+  .ro-value.mono { font-family: var(--mono); font-size: 12px; }
+  .ro-tags  { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+  .ro-tag   { font-family: var(--mono); font-size: 11px; color: var(--fg-3); padding: 3px 9px; border: 1px solid var(--line-strong); border-radius: 999px; }
+  .ro-hl-list { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; }
+  .ro-hl-item { font-size: 13px; color: var(--fg-2); line-height: 1.4; }
+  .ro-hl-item strong { color: var(--fg); }
+  .ro-img { width: 100%; max-height: 120px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); margin-top: 4px; background: var(--bg-elev); }
+  .ro-img-placeholder { height: 80px; border-radius: 8px; border: 1px dashed var(--line-strong); display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: 11px; color: var(--fg-4); margin-top: 4px; }
+  .ro-full { grid-column: 1 / -1; }
+  .ro-section { font-family: var(--mono); font-size: 10px; color: var(--fg-4); letter-spacing: 0.14em; text-transform: uppercase; margin: 16px 0 10px; display: flex; align-items: center; gap: 8px; }
+  .ro-section::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .not-saved { font-family: var(--mono); font-size: 12px; color: var(--fg-4); font-style: italic; }
+
+  /* ── Edit form ── */
+  .edit-form { display: flex; flex-direction: column; gap: 14px; }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field-row   { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .field-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  label.lbl { font-family: var(--mono); font-size: 10px; color: var(--fg-4); letter-spacing: 0.1em; text-transform: uppercase; }
+  input[type="text"], input[type="email"], input[type="password"], input[type="number"],
+  input[type="file"], textarea, select {
+    width: 100%; background: var(--bg-elev); border: 1px solid var(--line-strong); border-radius: 8px;
+    color: var(--fg); font-family: var(--mono); font-size: 12px; padding: 9px 12px;
+    outline: none; transition: border-color .15s;
+  }
+  input[type="file"] { padding: 7px 12px; cursor: pointer; }
+  input:focus, textarea:focus, select:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 80px; }
+  select option { background: var(--surface); }
+  .checkbox-row { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-2); cursor: pointer; }
+  input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+  /* ── Dynamic lists ── */
+  .dyn-list { display: flex; flex-direction: column; gap: 6px; }
+  .dyn-item { display: grid; gap: 8px; align-items: center; background: var(--bg-elev); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .dyn-item-hl { grid-template-columns: 180px 1fr auto; }
+  .dyn-item-2col { grid-template-columns: 1fr 1fr auto; }
+  .add-row-btn { width: 100%; padding: 7px; font-family: var(--mono); font-size: 11px; color: var(--accent); background: var(--accent-soft); border: 1px dashed var(--accent); border-radius: 6px; cursor: pointer; transition: background .15s; margin-top: 4px; }
+  .add-row-btn:hover { background: rgba(184,255,92,0.2); }
+  .section-lbl { font-family: var(--mono); font-size: 10px; color: var(--fg-4); letter-spacing: 0.14em; text-transform: uppercase; display: flex; align-items: center; gap: 8px; }
+  .section-lbl::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+  /* Image upload preview */
+  .img-preview { width: 100%; max-height: 110px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); margin-top: 6px; display: none; }
+  .img-preview.show { display: block; }
+  .upload-progress { font-family: var(--mono); font-size: 11px; color: var(--fg-3); margin-top: 4px; display: none; }
+  .upload-progress.show { display: block; }
+
+  /* ── Buttons ── */
+  button { cursor: pointer; font-family: inherit; font-size: 13px; border-radius: 8px; border: none; transition: all .15s; white-space: nowrap; }
+  .btn-primary { background: var(--accent); color: var(--accent-ink); font-weight: 500; padding: 8px 18px; }
+  .btn-primary:hover { box-shadow: 0 4px 14px var(--accent-glow); transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.35; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-ghost  { background: transparent; color: var(--fg-3); border: 1px solid var(--line-strong); padding: 8px 16px; }
+  .btn-ghost:hover  { color: var(--fg); border-color: rgba(255,255,255,0.28); }
+  .btn-danger { background: var(--red-soft); color: var(--red); border: 1px solid var(--red); padding: 6px 12px; font-size: 12px; }
+  .btn-danger:hover { background: var(--red); color: #fff; }
+  .btn-icon   { background: transparent; border: none; color: var(--fg-4); padding: 4px 6px; font-size: 14px; border-radius: 4px; }
+  .btn-icon:hover { color: var(--fg); background: var(--surface-2); }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  /* ── Toast ── */
+  .toast { font-family: var(--mono); font-size: 12px; padding: 10px 16px; border-radius: 8px; margin-top: 14px; display: none; }
+  .toast.ok  { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); display: block; }
+  .toast.err { background: var(--red-soft); color: var(--red); border: 1px solid var(--red); display: block; }
+
+  /* ── Post item (blog list) ── */
+  .post-card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px; overflow: hidden; }
+  .post-card-header { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+  .post-card-body   { padding: 18px; }
+  .post-number { font-family: var(--mono); font-size: 11px; color: var(--fg-4); }
+
+  /* ── Divider ── */
+  hr { border: none; border-top: 1px solid var(--line); margin: 20px 0; }
+
+  /* ── Spinner ── */
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.15); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════════════════════ LOGIN SCREEN -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-brand">
+      <span class="dot"></span>
+      <span>salil.vartak / admin</span>
+    </div>
+    <div>
+      <div class="login-title">Sign in</div>
+      <div class="login-sub">Access the portfolio content manager</div>
+    </div>
+    <div id="login-err" class="login-err"></div>
+    <div class="field">
+      <label class="lbl">Email</label>
+      <input type="email" id="login-email" placeholder="you@example.com" />
+    </div>
+    <div class="field">
+      <label class="lbl">Password</label>
+      <input type="password" id="login-password" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()" />
+    </div>
+    <button class="btn-primary" onclick="doLogin()" id="btn-login">Sign in</button>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════════════════════ APP SHELL -->
+<div id="app-shell">
+  <div class="topbar">
+    <div class="topbar-brand">
+      <span class="dot"></span>
+      <span>Portfolio Admin</span>
+    </div>
+    <div class="topbar-right">
+      <div class="user-chip" id="user-email-chip"></div>
+      <button class="btn-ghost btn-sm" onclick="doSignOut()">Sign out</button>
+    </div>
+  </div>
+
+  <div class="main-wrap">
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('projects',this)">Projects</button>
+      <button class="tab-btn" onclick="switchTab('posts',this)">Blog Posts</button>
+    </div>
+
+    <!-- ── PROJECTS TAB ── -->
+    <div id="tab-projects" class="tab-pane active">
+      <div id="projects-list"></div>
+      <button class="btn-ghost" style="width:100%;margin-top:8px;" onclick="showAddProject()">+ Add new project</button>
+    </div>
+
+    <!-- ── POSTS TAB ── -->
+    <div id="tab-posts" class="tab-pane">
+      <p style="font-family:var(--mono);font-size:12px;color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent);border-radius:8px;padding:10px 14px;margin-bottom:20px;">
+        ★ The <strong>first post</strong> in this list is automatically shown as the Featured post on your portfolio. Drag to reorder using the ↑↓ buttons.
+      </p>
+      <div id="posts-view"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase SDK -->
+<script src="config.js"></script>
+<script type="module">
+import { initializeApp }                          from 'https://www.gstatic.com/firebasejs/11.9.1/firebase-app.js'
+import { getAuth, signInWithEmailAndPassword,
+         signOut as fbSignOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.9.1/firebase-auth.js'
+import { getFirestore, doc, setDoc, getDoc,
+         getDocs, deleteDoc,
+         collection, orderBy, query }              from 'https://www.gstatic.com/firebasejs/11.9.1/firebase-firestore.js'
+import { getStorage, ref as storageRef,
+         uploadBytesResumable, getDownloadURL }    from 'https://www.gstatic.com/firebasejs/11.9.1/firebase-storage.js'
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+const cfg  = window.__FIREBASE_CONFIG__
+const app  = initializeApp(cfg)
+const auth = getAuth(app)
+const db   = getFirestore(app)
+const storage = getStorage(app)
+
+// ── Auth ──────────────────────────────────────────────────────────────────────
+onAuthStateChanged(auth, user => {
+  if (user) {
+    document.getElementById('login-screen').style.display = 'none'
+    document.getElementById('app-shell').style.display    = 'block'
+    document.getElementById('user-email-chip').textContent = user.email
+    initApp()
+  } else {
+    document.getElementById('login-screen').style.display = 'flex'
+    document.getElementById('app-shell').style.display    = 'none'
+  }
+})
+
+window.doLogin = async function() {
+  const email    = document.getElementById('login-email').value.trim()
+  const password = document.getElementById('login-password').value
+  const errEl    = document.getElementById('login-err')
+  const btn      = document.getElementById('btn-login')
+  errEl.classList.remove('show')
+  btn.innerHTML  = '<span class="spinner"></span>Signing in…'
+  btn.disabled   = true
+  try {
+    await signInWithEmailAndPassword(auth, email, password)
+  } catch(e) {
+    errEl.textContent = e.message
+    errEl.classList.add('show')
+    btn.textContent = 'Sign in'
+    btn.disabled    = false
+  }
+}
+
+window.doSignOut = async function() {
+  await fbSignOut(auth)
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+window.switchTab = function(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'))
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'))
+  document.getElementById('tab-' + id).classList.add('active')
+  btn.classList.add('active')
+}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function toast(id, msg, ok) {
+  const el = document.getElementById('toast-' + id)
+  if (!el) return
+  el.textContent = msg
+  el.className   = 'toast ' + (ok ? 'ok' : 'err')
+  setTimeout(() => el.className = 'toast', 5000)
+}
+
+// ── Escape ────────────────────────────────────────────────────────────────────
+function esc(s) {
+  return String(s ?? '').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+}
+
+// ══════════════════════════════════════════════════════════════ PROJECTS
+
+let projectsCache = {}   // { docId: data }
+
+async function loadAllProjects() {
+  const q    = query(collection(db, 'projects'), orderBy('order'))
+  const snap = await getDocs(q)
+  projectsCache = {}
+  snap.docs.forEach(d => { projectsCache[d.id] = d.data() })
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }))
+}
+
+async function renderProjects() {
+  const container = document.getElementById('projects-list')
+  container.innerHTML = '<div style="font-family:var(--mono);font-size:12px;color:var(--fg-4);padding:12px 0;">Loading…</div>'
+  let projects = []
+  try { projects = await loadAllProjects() } catch(e) {
+    container.innerHTML = `<div style="color:var(--red);font-family:var(--mono);font-size:12px;">${esc(e.message)}</div>`
+    return
+  }
+  container.innerHTML = ''
+  if (projects.length === 0) {
+    container.innerHTML = '<div style="font-family:var(--mono);font-size:12px;color:var(--fg-4);padding:12px 0;">No projects yet — click \'Add new project\' below.</div>'
+    return
+  }
+  projects.forEach(p => container.appendChild(buildProjectCard(p.id, p, false)))
+}
+
+function buildProjectCard(docId, data, editMode) {
+  const card = document.createElement('div')
+  card.className = 'card'
+  card.id = `pcard-${docId}`
+
+  if (editMode) {
+    card.innerHTML = projectEditHTML(docId, data)
+    // Wire image preview listeners after insert
+    setTimeout(() => {
+      wireImagePreview(`p-${docId}-desktopImg`, `prev-desktop-${docId}`, `prog-desktop-${docId}`)
+      wireImagePreview(`p-${docId}-mobileImg`,  `prev-mobile-${docId}`,  `prog-mobile-${docId}`)
+    }, 0)
+  } else {
+    card.innerHTML = projectViewHTML(docId, data)
+  }
+  return card
+}
+
+function projectViewHTML(docId, d) {
+  const saved = !!d.title
+  return `
+  <div class="card-header">
+    <div class="card-header-left">
+      <div class="card-title">${saved ? esc(d.title) : '<span class="not-saved">Unsaved project</span>'}</div>
+      <div class="card-status ${saved ? 'live' : ''}">${saved ? esc(d.status) + ' · doc: projects/' + esc(docId) : 'Not yet saved to Firestore'}</div>
+    </div>
+    <div class="card-actions">
+      <button class="btn-ghost btn-sm" onclick="refreshProject('${docId}')">↻ Refresh</button>
+      <button class="btn-ghost btn-sm" onclick="enterEditProject('${docId}')">Edit</button>
+      <button class="btn-danger btn-sm" onclick="deleteProject('${docId}')">Delete</button>
+    </div>
+  </div>
+  <div class="card-body">
+    ${saved ? `
+    <div class="ro-grid">
+      <div class="ro-field"><div class="ro-label">Num</div><div class="ro-value mono">${esc(d.num)}</div></div>
+      <div class="ro-field"><div class="ro-label">Kind</div><div class="ro-value mono">${esc(d.kind)}</div></div>
+      <div class="ro-field"><div class="ro-label">Vis Type</div><div class="ro-value mono">${esc(d.visType)}</div></div>
+      <div class="ro-field"><div class="ro-label">Order</div><div class="ro-value mono">${esc(d.order)}</div></div>
+      <div class="ro-field ro-full"><div class="ro-label">Tagline</div><div class="ro-value">${esc(d.tagline)}</div></div>
+      <div class="ro-field"><div class="ro-label">Stack</div><div class="ro-tags">${(d.stack||[]).map(t=>`<span class="ro-tag">${esc(t)}</span>`).join('')}</div></div>
+      <div class="ro-field"><div class="ro-label">Links</div><div class="ro-value mono">${(d.links||[]).map(l=>`${esc(l.label)} → ${esc(l.href)}`).join('<br>')}</div></div>
+    </div>
+    <div class="ro-section">Technical highlights</div>
+    <div class="ro-hl-list">${(d.highlights||[]).map(h=>`<div class="ro-hl-item"><strong>${esc(h.bold)}</strong>${esc(h.text)}</div>`).join('')}</div>
+    <div class="ro-section">Images</div>
+    <div class="ro-grid">
+      <div class="ro-field">
+        <div class="ro-label">Desktop image</div>
+        ${d.desktopImg ? `<img class="ro-img" src="${esc(d.desktopImg)}" alt="Desktop" />` : '<div class="ro-img-placeholder">No image uploaded</div>'}
+      </div>
+      <div class="ro-field">
+        <div class="ro-label">Mobile image</div>
+        ${d.mobileImg ? `<img class="ro-img" src="${esc(d.mobileImg)}" alt="Mobile" />` : '<div class="ro-img-placeholder">No image uploaded</div>'}
+      </div>
+    </div>
+    ` : '<div class="not-saved" style="padding:8px 0;">Fill in details and save to Firestore.</div>'}
+  </div>`
+}
+
+function projectEditHTML(docId, d) {
+  return `
+  <div class="card-header">
+    <div class="card-header-left">
+      <div class="card-title">Editing — ${d.title ? esc(d.title) : 'New Project'}</div>
+      <div class="card-status">projects/${esc(docId)}</div>
+    </div>
+    <div class="card-actions">
+      <button class="btn-ghost btn-sm" onclick="cancelEditProject('${docId}')">Cancel</button>
+      <button class="btn-primary btn-sm" onclick="saveProject('${docId}')">Save to Firestore</button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div class="edit-form">
+      <div class="field-row">
+        <div class="field"><label class="lbl">Document ID (slug)</label><input type="text" id="p-${docId}-slug" value="${esc(docId)}" placeholder="e.g. clush" /></div>
+        <div class="field"><label class="lbl">Order</label><input type="number" id="p-${docId}-order" value="${esc(d.order ?? 1)}" min="1" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label class="lbl">Num</label><input type="text" id="p-${docId}-num" value="${esc(d.num ?? '')}" placeholder="P / 01" /></div>
+        <div class="field"><label class="lbl">Status</label><input type="text" id="p-${docId}-status" value="${esc(d.status ?? '')}" placeholder="● in production" /></div>
+      </div>
+      <div class="field-row">
+        <div class="field"><label class="lbl">Title</label><input type="text" id="p-${docId}-title" value="${esc(d.title ?? '')}" placeholder="Project name" /></div>
+        <div class="field"><label class="lbl">Kind</label><input type="text" id="p-${docId}-kind" value="${esc(d.kind ?? '')}" placeholder="consumer · mobile" /></div>
+      </div>
+      <div class="field"><label class="lbl">Tagline</label><textarea id="p-${docId}-tagline">${esc(d.tagline ?? '')}</textarea></div>
+      <div class="field-row">
+        <div class="field">
+          <label class="lbl">Vis Type</label>
+          <select id="p-${docId}-visType">
+            ${['clush','streax','sahayak'].map(v=>`<option value="${v}" ${d.visType===v?'selected':''}>${v}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label class="lbl for-checkbox" style="margin-bottom:22px;display:block;"></label>
+          <label class="checkbox-row"><input type="checkbox" id="p-${docId}-reverse" ${d.reverse?'checked':''} /> Reverse layout</label>
+        </div>
+      </div>
+
+      <div class="field">
+        <div class="section-lbl">Stack (comma-separated)</div>
+        <input type="text" id="p-${docId}-stack" value="${esc((d.stack||[]).join(', '))}" placeholder="React, TypeScript, Node" />
+      </div>
+
+      <div class="field">
+        <div class="section-lbl">Technical Highlights</div>
+        <div class="dyn-list" id="p-${docId}-highlights">
+          ${(d.highlights||[]).map(h=>`
+          <div class="dyn-item dyn-item-hl">
+            <input type="text" placeholder="Bold part" value="${esc(h.bold)}" />
+            <input type="text" placeholder="Rest of sentence" value="${esc(h.text)}" />
+            <button class="btn-icon" onclick="this.closest('.dyn-item').remove()">✕</button>
+          </div>`).join('')}
+        </div>
+        <button class="add-row-btn" onclick="addHL('p-${docId}-highlights')">+ Add highlight</button>
+      </div>
+
+      <div class="field">
+        <div class="section-lbl">Links</div>
+        <div class="dyn-list" id="p-${docId}-links">
+          ${(d.links||[]).map(l=>`
+          <div class="dyn-item dyn-item-2col">
+            <input type="text" placeholder="Label" value="${esc(l.label)}" />
+            <input type="text" placeholder="href" value="${esc(l.href)}" />
+            <button class="btn-icon" onclick="this.closest('.dyn-item').remove()">✕</button>
+          </div>`).join('')}
+        </div>
+        <button class="add-row-btn" onclick="addLink('p-${docId}-links')">+ Add link</button>
+      </div>
+
+      <div class="field">
+        <div class="section-lbl">Images</div>
+        <div class="field-row">
+          <div class="field">
+            <label class="lbl">Desktop image</label>
+            <input type="hidden" id="p-${docId}-desktopImgUrl" value="${esc(d.desktopImg ?? '')}" />
+            <input type="file" id="p-${docId}-desktopImg" accept="image/*" />
+            <div class="upload-progress" id="prog-desktop-${docId}"></div>
+            ${d.desktopImg
+              ? `<img class="ro-img show" id="prev-desktop-${docId}" src="${esc(d.desktopImg)}" alt="Desktop preview" />
+                 <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+                   <div style="font-family:var(--mono);font-size:10px;color:var(--fg-4);word-break:break-all;flex:1;">${esc(d.desktopImg)}</div>
+                   <button class="btn-danger btn-sm" style="flex-shrink:0;" onclick="clearImg('${docId}','desktop')">✕ Clear</button>
+                 </div>`
+              : `<img class="img-preview" id="prev-desktop-${docId}" alt="Desktop preview" />`}
+          </div>
+          <div class="field">
+            <label class="lbl">Mobile image</label>
+            <input type="hidden" id="p-${docId}-mobileImgUrl" value="${esc(d.mobileImg ?? '')}" />
+            <input type="file" id="p-${docId}-mobileImg" accept="image/*" />
+            <div class="upload-progress" id="prog-mobile-${docId}"></div>
+            ${d.mobileImg
+              ? `<img class="ro-img show" id="prev-mobile-${docId}" src="${esc(d.mobileImg)}" alt="Mobile preview" />
+                 <div style="display:flex;align-items:center;gap:8px;margin-top:6px;">
+                   <div style="font-family:var(--mono);font-size:10px;color:var(--fg-4);word-break:break-all;flex:1;">${esc(d.mobileImg)}</div>
+                   <button class="btn-danger btn-sm" style="flex-shrink:0;" onclick="clearImg('${docId}','mobile')">✕ Clear</button>
+                 </div>`
+              : `<img class="img-preview" id="prev-mobile-${docId}" alt="Mobile preview" />`}
+          </div>
+        </div>
+      </div>
+
+    </div>
+    <div id="toast-${docId}" class="toast"></div>
+  </div>`
+}
+
+window.clearImg = function(docId, type) {
+  const urlEl  = document.getElementById(`p-${docId}-${type}ImgUrl`)
+  const prevEl = document.getElementById(`prev-${type}-${docId}`)
+  if (urlEl)  { urlEl.value = '' }
+  if (prevEl) { prevEl.src = ''; prevEl.classList.remove('show', 'ro-img'); prevEl.classList.add('img-preview') }
+  // Hide the clear button + URL text
+  const btn = document.querySelector(`#pcard-${docId} [onclick="clearImg('${docId}','${type}')"]`)
+  btn?.parentElement?.remove()
+}
+
+function wireImagePreview(inputId, previewId, progressId) {
+  const input = document.getElementById(inputId)
+  if (!input) return
+  input.addEventListener('change', () => {
+    const file = input.files[0]
+    if (!file) return
+    const prev = document.getElementById(previewId)
+    if (prev) { prev.src = URL.createObjectURL(file); prev.classList.add('show') }
+  })
+}
+
+window.enterEditProject = function(docId) {
+  const data = projectsCache[docId] ?? {}
+  const card = document.getElementById(`pcard-${docId}`)
+  card.outerHTML = buildProjectCard(docId, data, true).outerHTML
+  // Re-query after outerHTML replacement
+  const newCard = document.getElementById(`pcard-${docId}`)
+  wireImagePreview(`p-${docId}-desktopImg`, `prev-desktop-${docId}`, `prog-desktop-${docId}`)
+  wireImagePreview(`p-${docId}-mobileImg`,  `prev-mobile-${docId}`,  `prog-mobile-${docId}`)
+}
+
+window.cancelEditProject = function(docId) {
+  const data = projectsCache[docId] ?? {}
+  const card = document.getElementById(`pcard-${docId}`)
+  card.outerHTML = buildProjectCard(docId, data, false).outerHTML
+}
+
+window.refreshProject = async function(docId) {
+  try {
+    const snap = await getDoc(doc(db, 'projects', docId))
+    if (snap.exists()) {
+      projectsCache[docId] = snap.data()
+      const card = document.getElementById(`pcard-${docId}`)
+      card.outerHTML = buildProjectCard(docId, snap.data(), false).outerHTML
+    }
+  } catch(e) { alert('Error: ' + e.message) }
+}
+
+window.deleteProject = async function(docId) {
+  if (!confirm(`Delete project "${docId}" from Firestore? This cannot be undone.`)) return
+  try {
+    await deleteDoc(doc(db, 'projects', docId))
+    delete projectsCache[docId]
+    document.getElementById(`pcard-${docId}`)?.remove()
+  } catch(e) { alert('Delete failed: ' + e.message) }
+}
+
+window.showAddProject = function() {
+  const tempId = 'new-' + Date.now()
+  const container = document.getElementById('projects-list')
+  const card = buildProjectCard(tempId, {}, true)
+  container.appendChild(card)
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' })
+}
+
+// Upload a file to Firebase Storage, return download URL
+async function uploadImage(file, path, progressId) {
+  const progEl = document.getElementById(progressId)
+  if (progEl) { progEl.textContent = 'Uploading…'; progEl.classList.add('show') }
+  return new Promise((resolve, reject) => {
+    const sRef    = storageRef(storage, path)
+    const task    = uploadBytesResumable(sRef, file)
+    task.on('state_changed',
+      snap => {
+        const pct = Math.round(snap.bytesTransferred / snap.totalBytes * 100)
+        if (progEl) progEl.textContent = `Uploading… ${pct}%`
+      },
+      err => { if (progEl) progEl.classList.remove('show'); reject(err) },
+      async () => {
+        if (progEl) { progEl.textContent = '✓ Uploaded'; setTimeout(() => progEl.classList.remove('show'), 2000) }
+        resolve(await getDownloadURL(task.snapshot.ref))
+      }
+    )
+  })
+}
+
+window.saveProject = async function(tempDocId) {
+  // Slug field controls the Firestore document ID
+  const slugInput = document.getElementById(`p-${tempDocId}-slug`)
+  const newDocId  = slugInput ? slugInput.value.trim() : ''
+  const docId     = newDocId || tempDocId
+
+  // Safety: warn if the slug was changed on an existing (already-saved) project
+  const isExistingDoc = !!projectsCache[tempDocId]?.title
+  if (isExistingDoc && newDocId && newDocId !== tempDocId) {
+    const ok = confirm(
+      `⚠ You changed the document ID from "${tempDocId}" to "${newDocId}".\n\n` +
+      `This will CREATE a new document — the old document "${tempDocId}" will NOT be deleted automatically.\n\n` +
+      `Are you sure you want to proceed?`
+    )
+    if (!ok) return
+  }
+
+  // Validate slug is non-empty for new projects
+  if (!docId) {
+    toast(tempDocId, '✗ Please enter a document ID (slug) before saving', false)
+    return
+  }
+
+  // Collect form data using tempDocId (the form element IDs are keyed to tempDocId)
+  const highlights = Array.from(document.querySelectorAll(`#p-${tempDocId}-highlights .dyn-item`)).map(row => {
+    const [b, t] = row.querySelectorAll('input[type="text"]')
+    return { bold: b?.value.trim() ?? '', text: t?.value.trim() ?? '' }
+  })
+  const links = Array.from(document.querySelectorAll(`#p-${tempDocId}-links .dyn-item`)).map(row => {
+    const [l, h] = row.querySelectorAll('input[type="text"]')
+    return { label: l?.value.trim() ?? '', href: h?.value.trim() ?? '' }
+  })
+
+  // Read existing image URLs from hidden inputs (source of truth in the form, not cache)
+  // Always upload to tempDocId path — never docId — so renaming slug never mixes up images
+  let desktopImg = document.getElementById(`p-${tempDocId}-desktopImgUrl`)?.value ?? projectsCache[tempDocId]?.desktopImg ?? ''
+  let mobileImg  = document.getElementById(`p-${tempDocId}-mobileImgUrl`)?.value  ?? projectsCache[tempDocId]?.mobileImg  ?? ''
+
+  const desktopFile = document.getElementById(`p-${tempDocId}-desktopImg`)?.files?.[0]
+  const mobileFile  = document.getElementById(`p-${tempDocId}-mobileImg`)?.files?.[0]
+
+  const btn = document.querySelector(`#pcard-${tempDocId} .btn-primary`)
+  if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Saving…' }
+
+  try {
+    // Upload path is always keyed to tempDocId (the real Firestore doc ID) so images never land on the wrong document
+    if (desktopFile) desktopImg = await uploadImage(desktopFile, `projects/${tempDocId}/desktop`, `prog-desktop-${tempDocId}`)
+    if (mobileFile)  mobileImg  = await uploadImage(mobileFile,  `projects/${tempDocId}/mobile`,  `prog-mobile-${tempDocId}`)
+  } catch(e) {
+    toast(tempDocId, '✗ Image upload failed: ' + e.message, false)
+    if (btn) { btn.disabled = false; btn.textContent = 'Save to Firestore' }
+    return
+  }
+
+  const data = {
+    num:        document.getElementById(`p-${tempDocId}-num`)?.value.trim()     ?? '',
+    status:     document.getElementById(`p-${tempDocId}-status`)?.value.trim()  ?? '',
+    title:      document.getElementById(`p-${tempDocId}-title`)?.value.trim()   ?? '',
+    kind:       document.getElementById(`p-${tempDocId}-kind`)?.value.trim()    ?? '',
+    tagline:    document.getElementById(`p-${tempDocId}-tagline`)?.value.trim() ?? '',
+    visType:    document.getElementById(`p-${tempDocId}-visType`)?.value        ?? 'clush',
+    order:      parseInt(document.getElementById(`p-${tempDocId}-order`)?.value ?? '1', 10) || 1,
+    reverse:    document.getElementById(`p-${tempDocId}-reverse`)?.checked      ?? false,
+    stack:      (document.getElementById(`p-${tempDocId}-stack`)?.value ?? '').split(',').map(s=>s.trim()).filter(Boolean),
+    highlights,
+    links,
+    desktopImg,
+    mobileImg,
+  }
+
+  try {
+    await setDoc(doc(db, 'projects', docId), data)
+    projectsCache[docId] = data
+    // If tempDocId → docId rename, remove old cache entry
+    if (tempDocId !== docId) delete projectsCache[tempDocId]
+    // Replace the card in the DOM (handles rename too)
+    const oldCard = document.getElementById(`pcard-${tempDocId}`)
+    const newCard = buildProjectCard(docId, data, false)
+    oldCard?.replaceWith(newCard)
+  } catch(e) {
+    toast(tempDocId, '✗ ' + e.message, false)
+    if (btn) { btn.disabled = false; btn.textContent = 'Save to Firestore' }
+  }
+}
+
+// ── Dynamic row helpers ───────────────────────────────────────────────────────
+window.addHL = function(listId) {
+  const list = document.getElementById(listId)
+  const row  = document.createElement('div')
+  row.className = 'dyn-item dyn-item-hl'
+  row.innerHTML = `<input type="text" placeholder="Bold part" /><input type="text" placeholder="Rest of sentence" /><button class="btn-icon" onclick="this.closest('.dyn-item').remove()">✕</button>`
+  list.appendChild(row)
+}
+window.addLink = function(listId) {
+  const list = document.getElementById(listId)
+  const row  = document.createElement('div')
+  row.className = 'dyn-item dyn-item-2col'
+  row.innerHTML = `<input type="text" placeholder="Label" /><input type="text" placeholder="href" value="#" /><button class="btn-icon" onclick="this.closest('.dyn-item').remove()">✕</button>`
+  list.appendChild(row)
+}
+
+// ══════════════════════════════════════════════════════════════ BLOG POSTS
+
+let postsCache = []   // array of post objects
+
+async function renderPosts() {
+  const container = document.getElementById('posts-view')
+  container.innerHTML = '<div style="font-family:var(--mono);font-size:12px;color:var(--fg-4);padding:12px 0;">Loading…</div>'
+  try {
+    const snap = await getDoc(doc(db, 'blog', 'list'))
+    postsCache = snap.exists() ? (snap.data().posts ?? []) : []
+  } catch(e) { postsCache = [] }
+  rebuildPostsUI(container)
+}
+
+function rebuildPostsUI(container) {
+  if (!container) container = document.getElementById('posts-view')
+  container.innerHTML = ''
+
+  // Toolbar
+  const bar = document.createElement('div')
+  bar.style.cssText = 'display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;'
+  bar.innerHTML = `
+    <div style="font-family:var(--mono);font-size:11px;color:var(--fg-4);">${postsCache.length} post${postsCache.length!==1?'s':''} · blog/list</div>
+    <div style="display:flex;gap:8px;">
+      <button class="btn-ghost btn-sm" onclick="reloadPosts()">↻ Refresh</button>
+      <button class="btn-primary btn-sm" onclick="saveAllPosts()">Save all posts</button>
+    </div>`
+  container.appendChild(bar)
+
+  postsCache.forEach((p, i) => container.appendChild(buildPostCard(i, p, false)))
+
+  const addBtn = document.createElement('button')
+  addBtn.className = 'btn-ghost'
+  addBtn.style.cssText = 'width:100%;margin-top:8px;'
+  addBtn.textContent = '+ Add new post'
+  addBtn.onclick = addPost
+  container.appendChild(addBtn)
+
+  const toastEl = document.createElement('div')
+  toastEl.id = 'toast-posts'
+  toastEl.className = 'toast'
+  container.appendChild(toastEl)
+}
+
+function buildPostCard(idx, p, editMode) {
+  const card = document.createElement('div')
+  card.className = 'post-card'
+  card.id = `post-card-${idx}`
+  card.innerHTML = editMode ? postEditHTML(idx, p) : postViewHTML(idx, p)
+  return card
+}
+
+function postViewHTML(idx, p) {
+  const isFeatured = idx === 0
+  const bodyLen = (p.body ?? '').length
+  const bodyInfo = bodyLen > 0 ? `${bodyLen.toLocaleString()} chars` : 'No body yet'
+  return `
+  <div class="post-card-header" style="${isFeatured ? 'border-bottom-color:rgba(184,255,92,0.2);' : ''}">
+    <div style="display:flex;align-items:center;gap:10px;">
+      <div class="post-number">${isFeatured ? '<span style="color:var(--accent)">★ Featured</span>' : `Post ${idx+1}`}</div>
+      <div style="font-size:13px;font-weight:500;">${esc(p.title||'Untitled')}</div>
+    </div>
+    <div class="card-actions">
+      <div style="display:flex;gap:4px;">
+        <button class="btn-icon" onclick="movePost(${idx},-1)" title="Move up">↑</button>
+        <button class="btn-icon" onclick="movePost(${idx}, 1)" title="Move down">↓</button>
+      </div>
+      <button class="btn-ghost btn-sm" onclick="enterEditPost(${idx})">Edit</button>
+      <button class="btn-danger btn-sm" onclick="deletePost(${idx})">Delete</button>
+    </div>
+  </div>
+  <div class="post-card-body">
+    <div class="ro-grid">
+      <div class="ro-field"><div class="ro-label">Slug (URL)</div><div class="ro-value mono">/blog/${esc(p.slug??'')}</div></div>
+      <div class="ro-field"><div class="ro-label">Date</div><div class="ro-value mono">${esc(p.date??'')}</div></div>
+      <div class="ro-field"><div class="ro-label">Read time</div><div class="ro-value mono">${esc(p.read??'')}</div></div>
+      ${p.category ? `<div class="ro-field"><div class="ro-label">Category</div><div class="ro-value mono">${esc(p.category)}</div></div>` : ''}
+      <div class="ro-field"><div class="ro-label">Full body</div><div class="ro-value mono" style="${bodyLen>0?'color:var(--accent)':'color:var(--fg-4)'}">${bodyInfo}</div></div>
+      ${p.headerImg ? `<div class="ro-field ro-full"><div class="ro-label">Header image</div><img class="ro-img" src="${esc(p.headerImg)}" alt="Header" /></div>` : ''}
+      <div class="ro-field ro-full"><div class="ro-label">Excerpt</div><div class="ro-value">${esc(p.excerpt??'')}</div></div>
+      <div class="ro-field"><div class="ro-label">Tags</div><div class="ro-tags">${(p.tags??[]).map(t=>`<span class="ro-tag">${esc(t)}</span>`).join('')}</div></div>
+    </div>
+  </div>`
+}
+
+function postEditHTML(idx, p) {
+  const featuredNote = idx === 0
+    ? `<div style="font-family:var(--mono);font-size:11px;color:var(--accent);background:var(--accent-soft);border:1px solid var(--accent);border-radius:6px;padding:8px 12px;margin-bottom:4px;">★ First post — shown as Featured card on portfolio</div>`
+    : ''
+  return `
+  <div class="post-card-header">
+    <div class="post-number">Editing Post ${idx+1}${idx===0?' — Featured':''}</div>
+    <div class="card-actions">
+      <button class="btn-ghost btn-sm" onclick="cancelEditPost(${idx})">Cancel</button>
+      <button class="btn-primary btn-sm" onclick="applyPostEdit(${idx})">Apply changes</button>
+    </div>
+  </div>
+  <div class="post-card-body">
+    <div class="edit-form">
+      ${featuredNote}
+
+      <div class="field">
+        <label class="lbl">Slug (URL path — /blog/YOUR-SLUG-HERE)</label>
+        <input type="text" id="post-${idx}-slug" value="${esc(p.slug??'')}" placeholder="building-a-dual-database-memory-layer" />
+        <div style="font-family:var(--mono);font-size:10px;color:var(--fg-4);margin-top:4px;">Lowercase, hyphens only. This becomes the URL: /blog/slug</div>
+      </div>
+
+      <div class="field-row-3">
+        <div class="field"><label class="lbl">Date</label><input type="text" id="post-${idx}-date" value="${esc(p.date??'')}" placeholder="MAR 2026" /></div>
+        <div class="field"><label class="lbl">Read time</label><input type="text" id="post-${idx}-read" value="${esc(p.read??'')}" placeholder="8 min" /></div>
+        <div class="field"><label class="lbl">Category</label><input type="text" id="post-${idx}-category" value="${esc(p.category??'')}" placeholder="Architecture" /></div>
+      </div>
+
+      <div class="field"><label class="lbl">Title</label><input type="text" id="post-${idx}-title" value="${esc(p.title??'')}" /></div>
+      <div class="field"><label class="lbl">Excerpt (shown in list &amp; featured card)</label><textarea id="post-${idx}-excerpt" style="min-height:80px">${esc(p.excerpt??'')}</textarea></div>
+      <div class="field"><label class="lbl">Tags (comma-separated)</label><input type="text" id="post-${idx}-tags" value="${esc((p.tags??[]).join(', '))}" /></div>
+
+      <div class="field">
+        <label class="lbl">Header image (shown at top of full post page)</label>
+        <input type="file" id="post-${idx}-headerImg" accept="image/*" onchange="previewPostImg(${idx})" />
+        <div class="upload-progress" id="post-prog-${idx}"></div>
+        ${p.headerImg
+          ? `<img id="post-prev-${idx}" class="ro-img show" src="${esc(p.headerImg)}" alt="Header preview" style="margin-top:8px;max-height:160px;object-fit:cover;" />`
+          : `<img id="post-prev-${idx}" class="img-preview" alt="Header preview" />`}
+      </div>
+
+      <div class="field">
+        <label class="lbl">Full post body (Markdown)</label>
+        <div style="font-family:var(--mono);font-size:10px;color:var(--fg-4);margin-bottom:6px;">Supports **bold**, *italic*, # headings, \`code\`, \`\`\`blocks\`\`\`, > blockquotes, tables, lists</div>
+        <textarea id="post-${idx}-body" style="min-height:400px;font-family:var(--mono);font-size:12px;line-height:1.7;">${esc(p.body??'')}</textarea>
+      </div>
+    </div>
+  </div>`
+}
+
+window.enterEditPost = function(idx) {
+  const card = document.getElementById(`post-card-${idx}`)
+  card.innerHTML = postEditHTML(idx, postsCache[idx] ?? {})
+}
+window.cancelEditPost = function(idx) {
+  const card = document.getElementById(`post-card-${idx}`)
+  card.innerHTML = postViewHTML(idx, postsCache[idx] ?? {})
+}
+window.previewPostImg = function(idx) {
+  const file = document.getElementById(`post-${idx}-headerImg`)?.files?.[0]
+  if (!file) return
+  const prev = document.getElementById(`post-prev-${idx}`)
+  if (prev) { prev.src = URL.createObjectURL(file); prev.classList.add('show') }
+}
+
+window.applyPostEdit = async function(idx) {
+  const btn = event?.target
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving…' }
+
+  const category = document.getElementById(`post-${idx}-category`)?.value.trim()
+  const slug     = document.getElementById(`post-${idx}-slug`)?.value.trim()
+  const body     = document.getElementById(`post-${idx}-body`)?.value ?? ''
+
+  // Upload header image if a new file was chosen
+  let headerImg = postsCache[idx]?.headerImg ?? ''
+  const imgFile = document.getElementById(`post-${idx}-headerImg`)?.files?.[0]
+  if (imgFile && slug) {
+    try {
+      headerImg = await uploadImage(imgFile, `blog/${slug}/header`, `post-prog-${idx}`)
+    } catch(e) {
+      alert('Image upload failed: ' + e.message)
+      if (btn) { btn.disabled = false; btn.textContent = 'Apply changes' }
+      return
+    }
+  }
+
+  postsCache[idx] = {
+    slug:    slug || postsCache[idx]?.slug || '',
+    date:    document.getElementById(`post-${idx}-date`).value.trim(),
+    read:    document.getElementById(`post-${idx}-read`).value.trim(),
+    title:   document.getElementById(`post-${idx}-title`).value.trim(),
+    excerpt: document.getElementById(`post-${idx}-excerpt`).value.trim(),
+    tags:    document.getElementById(`post-${idx}-tags`).value.split(',').map(s=>s.trim()).filter(Boolean),
+    body,
+    headerImg,
+    ...(category ? { category } : {}),
+  }
+
+  const card = document.getElementById(`post-card-${idx}`)
+  card.innerHTML = postViewHTML(idx, postsCache[idx])
+}
+window.movePost = function(idx, dir) {
+  const j = idx + dir
+  if (j < 0 || j >= postsCache.length) return
+  ;[postsCache[idx], postsCache[j]] = [postsCache[j], postsCache[idx]]
+  rebuildPostsUI()
+}
+window.deletePost = function(idx) {
+  if (!confirm(`Delete post "${postsCache[idx]?.title || idx+1}"?`)) return
+  postsCache.splice(idx, 1)
+  rebuildPostsUI()
+}
+window.addPost = function() {
+  postsCache.push({ slug: '', date: '', read: '', title: '', excerpt: '', tags: [], body: '', headerImg: '' })
+  rebuildPostsUI()
+  // Auto-open edit for new post
+  const newIdx = postsCache.length - 1
+  setTimeout(() => {
+    enterEditPost(newIdx)
+    document.getElementById(`post-card-${newIdx}`)?.scrollIntoView({ behavior: 'smooth' })
+  }, 50)
+}
+window.reloadPosts = renderPosts
+window.saveAllPosts = async function() {
+  try {
+    await setDoc(doc(db, 'blog', 'list'), { posts: postsCache })
+    toast('posts', `✓ Saved ${postsCache.length} posts to blog/list`, true)
+  } catch(e) {
+    toast('posts', '✗ ' + e.message, false)
+  }
+}
+
+// ══════════════════════════════════════════════════════════════ INIT
+
+function initApp() {
+  renderProjects()
+  renderPosts()
+}
+
+window.switchTab = function(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'))
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'))
+  document.getElementById('tab-' + id).classList.add('active')
+  btn.classList.add('active')
+}
+</script>
+</body>
+</html>
